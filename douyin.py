@@ -37,7 +37,9 @@ class DouyinDownloader(PlatformDownloader):
 
     @staticmethod
     def parse_url(url: str) -> Dict:
-        """解析抖音 URL，返回类型和 ID"""
+        """解析抖音 URL，返回类型和 ID
+        支持从分享文本中自动提取链接（如 "6.61 BgO:/ ... https://v.douyin.com/xxx/"）
+        """
         url = url.strip()
 
         # 用户主页: https://www.douyin.com/user/MS4wLjAB...
@@ -51,9 +53,12 @@ class DouyinDownloader(PlatformDownloader):
             return {"type": "video", "aweme_id": m.group(1)}
 
         # 分享链接: https://v.douyin.com/xxxxxxx/
-        m = re.search(r'v\.douyin\.com/([A-Za-z0-9]+)', url)
+        # 自动从分享文本中提取，如 "6.61 BgO:/ ... https://v.douyin.com/iO3ds6DnuTc/"
+        m = re.search(r'(https?://)?v\.douyin\.com/([A-Za-z0-9]+)', url)
         if m:
-            return {"type": "share", "share_code": m.group(1), "url": url}
+            share_code = m.group(2)
+            clean_url = f"https://v.douyin.com/{share_code}/"
+            return {"type": "share", "share_code": share_code, "url": clean_url}
 
         # 直接输入 aweme_id
         if re.match(r'^\d{15,}$', url):
