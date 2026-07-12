@@ -5,3 +5,4 @@ dist/
 cookies/
 *.egg-info/
 .DS_Store
+win_build/
