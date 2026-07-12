@@ -305,7 +305,7 @@ class DouyinDownloader(PlatformDownloader):
             page += 1
             data = self._api_fetch("/aweme/v1/web/aweme/post/", {
                 "sec_user_id": sec_uid,
-                "count": "20",
+                "count": "35",
                 "max_cursor": cursor,
                 "aid": "1128",
                 "version_name": "23.5.0",
@@ -313,13 +313,28 @@ class DouyinDownloader(PlatformDownloader):
             })
 
             if not data:
-                break
+                print(f"  [第{page}页] API 无响应，重试...")
+                time.sleep(2)
+                # 重试一次
+                data = self._api_fetch("/aweme/v1/web/aweme/post/", {
+                    "sec_user_id": sec_uid,
+                    "count": "35",
+                    "max_cursor": cursor,
+                    "aid": "1128",
+                    "version_name": "23.5.0",
+                    "device_platform": "web",
+                })
+                if not data:
+                    break
 
-            if data.get("status_code") != 0:
-                print(f"  [第{page}页] status_code={data.get('status_code')}")
-                if data.get("status_code") == 8:
+            status_code = data.get("status_code")
+            if status_code != 0:
+                print(f"  [第{page}页] status_code={status_code}")
+                if status_code == 8:
                     print("  可能需要登录，请先执行 login()")
-                break
+                # 非致命错误，尝试继续
+                if not data.get("aweme_list"):
+                    break
 
             aweme_list = data.get("aweme_list", [])
             if not aweme_list:
@@ -332,7 +347,12 @@ class DouyinDownloader(PlatformDownloader):
                 all_videos.append(vi)
 
             has_more = data.get("has_more", 0) == 1
-            cursor = data.get("max_cursor", 0)
+            # 关键：用最后一条视频的 create_time 作为下一次请求的 cursor
+            # 而非 API 返回的 max_cursor（经常不准确导致提前终止）
+            last_create_time = aweme_list[-1].get("create_time", 0)
+            api_max_cursor = data.get("max_cursor", 0)
+            # 优先用最后视频的 create_time，回退到 API 的 max_cursor
+            cursor = last_create_time if last_create_time else api_max_cursor
 
             print(f"  [第{page}页] +{len(aweme_list)} 个，累计 {len(all_videos)} 个")
 

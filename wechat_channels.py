@@ -26,8 +26,11 @@ class WechatChannelsDownloader(PlatformDownloader):
     platform_name = "wechat_channels"
     base_url = "https://channels.weixin.qq.com"
 
-    # 在线解析 API
-    PARSE_API = "https://sph.litao.workers.dev/api/fetch_video_profile"
+    # 在线解析 API（主+备，自动切换）
+    PARSE_APIS = [
+        "https://sph.litao.workers.dev/api/fetch_video_profile",
+        "https://sph.hoxhox.cn/api/fetch_video_profile",
+    ]
 
     # ---- URL 解析 ----
 
@@ -94,20 +97,27 @@ class WechatChannelsDownloader(PlatformDownloader):
         target_url = parsed.get("url", url)
         _log("正在解析视频号链接...")
 
-        try:
-            resp = requests.post(
-                self.PARSE_API,
-                json={"url": target_url},
-                headers={"User-Agent": "Mozilla/5.0", "Content-Type": "application/json"},
-                timeout=30,
-            )
-            resp.raise_for_status()
-            data = resp.json()
-        except requests.exceptions.Timeout:
-            _log("解析超时，请重试", "error")
-            return None
-        except Exception as e:
-            _log(f"解析失败: {e}", "error")
+        data = None
+        for i, api_url in enumerate(self.PARSE_APIS):
+            try:
+                _log(f"尝试解析接口 {i+1}..." if len(self.PARSE_APIS) > 1 else "")
+                resp = requests.post(
+                    api_url,
+                    json={"url": target_url},
+                    headers={"User-Agent": "Mozilla/5.0", "Content-Type": "application/json"},
+                    timeout=60,
+                )
+                resp.raise_for_status()
+                data = resp.json()
+                if data and "data" in data:
+                    break
+            except requests.exceptions.Timeout:
+                _log(f"接口 {i+1} 超时，切换下一个...", "warn") if len(self.PARSE_APIS) > 1 else _log("解析超时，请重试", "error")
+            except Exception as e:
+                _log(f"接口 {i+1} 失败: {e}", "warn") if len(self.PARSE_APIS) > 1 else _log(f"解析失败: {e}", "error")
+
+        if not data or "data" not in data:
+            _log("所有解析接口均不可用，请稍后重试", "error")
             return None
 
         if not data or "data" not in data:
