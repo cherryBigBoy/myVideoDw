@@ -25,7 +25,7 @@ import customtkinter as ctk
 # 确保能导入同目录模块
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from core import DOWNLOAD_DIR, format_size
+from core import DOWNLOAD_DIR, format_duration, format_size
 from douyin import DouyinDownloader
 from wechat_channels import WechatChannelsDownloader
 
@@ -128,8 +128,19 @@ class VideoDownloaderApp(ctk.CTk):
         self.seg_platform.pack(side="left")
 
     def _on_platform_change(self, value):
-        # 切换平台时清空输入框提示
-        pass
+        if value == "微信视频号":
+            self.batch_var.set(False)
+            self.batch_check.configure(state="disabled")
+            self.max_entry.configure(state="disabled")
+            self.url_entry.configure(
+                placeholder_text="粘贴微信视频号分享链接或分享文案，如 https://weixin.qq.com/sph/xxxxx"
+            )
+        else:
+            self.batch_check.configure(state="normal")
+            self.max_entry.configure(state="normal")
+            self.url_entry.configure(
+                placeholder_text="粘贴抖音视频链接 / 分享链接 / 用户主页链接 / 视频号链接"
+            )
 
     # ---- 输入区域 ----
 
@@ -448,7 +459,9 @@ class VideoDownloaderApp(ctk.CTk):
 
             # 判断是否批量
             is_batch = self.batch_var.get()
-            if platform_key == "douyin":
+            if platform_key == "wechat":
+                is_batch = False
+            elif platform_key == "douyin":
                 parsed = DouyinDownloader.parse_url(url)
                 if parsed["type"] == "user":
                     is_batch = True
@@ -475,7 +488,9 @@ class VideoDownloaderApp(ctk.CTk):
         self.log("正在解析视频链接...", "info")
         self.set_progress(0.1, "解析中...")
 
-        video = downloader.resolve_video(url, log_callback=lambda msg: self.log(msg, "info"))
+        video = downloader.resolve_video(
+            url, log_callback=lambda msg, level="info": self.log(msg, level)
+        )
         if not video:
             self.log("解析失败，请检查链接", "error")
             self.set_progress(0, "")
@@ -486,7 +501,7 @@ class VideoDownloaderApp(ctk.CTk):
         if video.create_time:
             self.log(f"发布: {video.date_str}", "info")
         if video.duration:
-            self.log(f"时长: {format_size(video.duration)}", "info")
+            self.log(f"时长: {format_duration(video.duration)}", "info")
 
         self.set_status("下载中...")
         self.set_progress(0.3, "开始下载...")
@@ -578,18 +593,7 @@ class VideoDownloaderApp(ctk.CTk):
             return False, "无视频地址"
 
         try:
-            headers = {
-                "User-Agent": downloader.cookie_mgr.cookie_string() or "Mozilla/5.0",
-                "Referer": downloader.base_url,
-            }
-            cookie_str = downloader.cookie_mgr.cookie_string()
-            if cookie_str:
-                headers["Cookie"] = cookie_str
-            headers["User-Agent"] = (
-                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) "
-                "Chrome/134.0.0.0 Safari/537.36"
-            )
+            headers = downloader.get_download_headers(video)
 
             r = requests.get(
                 video.video_url, headers=headers, stream=True, timeout=120, allow_redirects=True

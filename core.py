@@ -105,8 +105,13 @@ class CookieManager:
 
     def __init__(self, platform: str):
         self.platform = platform
-        self.cookie_file = COOKIE_DIR / f"{platform}_cookies.json"
-        COOKIE_DIR.mkdir(parents=True, exist_ok=True)
+        cookie_dir = COOKIE_DIR
+        try:
+            cookie_dir.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            cookie_dir = Path.home() / ".video_downloader" / "cookies"
+            cookie_dir.mkdir(parents=True, exist_ok=True)
+        self.cookie_file = cookie_dir / f"{platform}_cookies.json"
 
     def save(self, cookies: List[Dict]):
         """保存 Playwright 格式的 cookies"""
@@ -303,6 +308,17 @@ class PlatformDownloader(ABC):
 
     # ---- 下载 ----
 
+    def get_download_headers(self, video: VideoInfo) -> Dict[str, str]:
+        """构造视频下载请求头（子类可按需覆盖）"""
+        headers = {
+            "User-Agent": USER_AGENT,
+            "Referer": self.base_url,
+        }
+        cookie_str = self.cookie_mgr.cookie_string()
+        if cookie_str:
+            headers["Cookie"] = cookie_str
+        return headers
+
     def download(self, video: VideoInfo, output_dir: Optional[str] = None) -> Tuple[bool, str]:
         """下载单个视频，返回 (是否成功, 文件路径或错误信息)"""
         out_dir = Path(output_dir) if output_dir else self.download_dir
@@ -316,13 +332,7 @@ class PlatformDownloader(ABC):
             return False, "no video URL"
 
         try:
-            headers = {
-                "User-Agent": USER_AGENT,
-                "Referer": self.base_url,
-            }
-            cookie_str = self.cookie_mgr.cookie_string()
-            if cookie_str:
-                headers["Cookie"] = cookie_str
+            headers = self.get_download_headers(video)
 
             r = requests.get(
                 video.video_url, headers=headers, stream=True, timeout=120, allow_redirects=True

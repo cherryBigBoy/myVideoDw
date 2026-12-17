@@ -13,6 +13,7 @@ datas = []
 datas += collect_data_files('customtkinter')
 datas += collect_data_files('playwright')
 datas += collect_data_files('PIL')
+datas += collect_data_files('certifi')
 
 for f in ['core.py', 'douyin.py', 'wechat_channels.py', 'gui.py', 'main.py']:
     datas += [(f, '.')]

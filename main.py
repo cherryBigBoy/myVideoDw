@@ -64,7 +64,7 @@ def cmd_download(args):
         url = args.url
 
         # 判断是批量还是单视频
-        if args.batch or args.platform == "douyin":
+        if getattr(args, "batch", False) or args.platform == "douyin":
             parsed = DouyinDownloader.parse_url(url) if args.platform == "douyin" else {}
             if parsed.get("type") == "user":
                 # 批量模式
@@ -195,6 +195,7 @@ def main():
     wechat_parser.add_argument("-o", "--output", default=None, help="输出目录")
     wechat_parser.add_argument("--show-browser", action="store_true", help="显示浏览器窗口")
     wechat_parser.add_argument("--login", action="store_true", help="登录")
+    wechat_parser.add_argument("--check", action="store_true", help="检查登录状态")
 
     args = parser.parse_args()
 
@@ -214,6 +215,7 @@ def main():
             print(f"  python main.py douyin --login")
             print(f"  python main.py douyin <URL>")
         else:
+            print(f"  python main.py wechat --login")
             print(f"  python main.py wechat <URL>")
         sys.exit(1)
 
